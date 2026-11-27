@@ -36,7 +36,12 @@ RUN CGO_ENABLED=0 GOOS=linux GOBIN=/bin go install github.com/pressly/goose/v3/c
 # tzdata 让日志与「相对时间」按北京时间显示。
 FROM alpine:3.20
 
-RUN apk add --no-cache \
+# Alpine 官方源 dl-cdn.alpinelinux.org 在国内极慢：这一层要装 240+ 个包
+# （libreoffice 一家就几百 MB），实测能卡十几分钟甚至超时。
+# 换阿里云镜像后通常 1-2 分钟完成。
+# sed 与 apk add 写在同一个 RUN 里，保证镜像源与安装是原子的一层。
+RUN sed -i 's#dl-cdn.alpinelinux.org#mirrors.aliyun.com#g' /etc/apk/repositories \
+    && apk add --no-cache \
         ca-certificates \
         tzdata \
         poppler-utils \
