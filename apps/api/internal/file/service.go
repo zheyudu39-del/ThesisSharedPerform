@@ -134,6 +134,9 @@ type Querier interface {
 	UpdateFileStatus(context.Context, db.UpdateFileStatusParams) (db.File, error)
 	SetFileTextLayerKey(context.Context, db.SetFileTextLayerKeyParams) error
 	GetPaperForFile(context.Context, pgtype.UUID) (db.GetPaperForFileRow, error)
+	// FileLinkedToPublicPost 判断文件是否被某条公开帖子引用，
+	// 是帖子附件对非上传者可读的唯一依据。
+	FileLinkedToPublicPost(context.Context, pgtype.UUID) (bool, error)
 }
 
 // File 是对外的文件 DTO，字段与前端契约严格一致。
@@ -513,10 +516,22 @@ func (s *Service) readableFile(ctx context.Context, userID, fileID uuid.UUID) (d
 		}
 		return db.File{}, fmt.Errorf("查询文件: %w", err)
 	}
+	// 上传者本人永远可读。
 	if userID != uuid.Nil && uuid.UUID(record.OwnerID.Bytes) == userID {
 		return record, nil
 	}
+	// 论文 PDF：所有读者都能看，是公开内容。
 	if _, _, _, linked, err := s.paperForFile(ctx, fileID); err == nil && linked {
+		return record, nil
+	}
+	// 帖子附件：帖子本身公开，附件随之公开。
+	//
+	// 漏掉这一条会让「别人点开我发的帖子里的图片」直接 404，
+	// 前端显示「预览加载失败：文件不存在」——文件明明上传成功了。
+	if linked, err := s.queries.FileLinkedToPublicPost(ctx, uuidParam(fileID)); err != nil {
+		// 查询失败按无权处理而不是放行：宁可少显示，不能泄露。
+		slog.Warn("查询文件帖子关联失败", "err", err, "fileId", fileID)
+	} else if linked {
 		return record, nil
 	}
 	return db.File{}, ErrFileNotFound

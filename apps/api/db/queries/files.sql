@@ -86,3 +86,23 @@ SELECT p.id AS paper_id, p.title, p.abstract
 FROM papers p
 WHERE p.pdf_file_id = $1
 LIMIT 1;
+
+-- name: FileLinkedToPublicPost :one
+-- 判断文件是否被某条公开帖子引用——这是「他人能否查看该文件」的依据。
+--
+-- 帖子附件是公开可见的：别人在信息流里看到帖子，就该能预览其中的图片与
+-- 文档。只放行「上传者本人」和「论文 PDF」是不够的，帖子附件会被误判成
+-- 无权访问，表现为「预览加载失败：文件不存在」。
+--
+-- 过滤条件与 ListPostAttachments 保持一致：
+--   deleted_at IS NULL          已删除的帖子不再授予访问权
+--   status NOT IN ('failed','rejected')  半成品文件对读者没有意义
+SELECT EXISTS (
+    SELECT 1
+    FROM post_attachments pa
+    JOIN posts p ON p.id = pa.post_id
+    JOIN files f ON f.id = pa.file_id
+    WHERE pa.file_id = $1
+      AND p.deleted_at IS NULL
+      AND f.status NOT IN ('failed', 'rejected')
+) AS linked;
