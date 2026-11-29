@@ -180,12 +180,22 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # 让容器能访问宿主机上的进程（studio-website 的 PM2 进程 :3000、
+    # code-server :8080）。host-gateway 是 Docker 20.10+ 的内置特殊值，
+    # 会解析成宿主机的网桥地址，比写死 172.17.0.1 稳。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       # 首次部署用 nginx.http-only.conf，拿到证书后换成 nginx.https.conf。
       # 见 docs/deployment.md 第 7 节。
       - ./nginx.https.conf:/etc/nginx/conf.d/default.conf:ro
       - certbot-webroot:/var/www/certbot:ro
       - letsencrypt:/etc/letsencrypt:ro
+      # 宿主机上原有 nginx 签发的证书（ksu-dc.hsdmw.com / code.hsdmw.com）。
+      # 只读挂载到另一个路径，避免和上面的 docker volume 混在一起。
+      - /etc/letsencrypt:/etc/letsencrypt-host:ro
+      # studio-website 的静态资源目录，供 /honors/ 直接读文件。
+      - /home/ubuntu/studio-website/public/honors:/var/www/studio-honors:ro
     depends_on:
       - web
       - api
