@@ -17,6 +17,8 @@ export function SiteHeader() {
   const [navOpen, setNavOpen] = useState(false);
   // 菜单关闭时先播退场再卸载，与用户菜单同一套节奏。
   const nav = usePresence(navOpen, 100);
+  // 登出失败提示（CSRF 失效或网络错误时会话可能仍有效）。
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   // 展开时监听 Esc / 点击外部关闭；点击导航链接后由 onClick 显式收起。
   useEffect(() => {
@@ -132,14 +134,28 @@ export function SiteHeader() {
               name={user.name}
               handle={user.handle}
               isAdmin={user.role === "admin"}
-              onSignOut={() => {
-                void signOut();
-                router.push("/");
+              onSignOut={async () => {
+                try {
+                  await signOut();
+                  router.push("/");
+                } catch {
+                  // 退出未完成（CSRF 失败或网络错误）：会话可能仍然有效。
+                  // 提示用户重试，而不是假装已退出。
+                  setSignOutError("退出未完成，请重试。");
+                  window.setTimeout(() => setSignOutError(null), 5000);
+                }
               }}
             />
           )}
         </div>
       </div>
+
+      {/* 登出失败提示：贴在顶栏下方，几秒后自动收起。 */}
+      {signOutError && (
+        <div className="border-t border-danger/30 bg-danger-wash px-4 py-1.5 text-center text-[0.8rem] text-danger">
+          {signOutError}
+        </div>
+      )}
 
       {/* 移动端导航抽屉：全屏覆盖，点任意链接后收起。 */}
       {nav.mounted && (

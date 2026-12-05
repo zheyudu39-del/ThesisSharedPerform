@@ -208,7 +208,7 @@ export function NotificationBell() {
 
           <div className="border-t border-line px-4 py-2.5">
             <Link
-              href="/settings"
+              href="/settings#notification-prefs"
               onClick={() => setOpen(false)}
               className="text-[0.78rem] font-semibold text-ink-2 hover:text-ink"
             >

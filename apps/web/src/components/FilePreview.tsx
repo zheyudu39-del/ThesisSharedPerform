@@ -217,8 +217,19 @@ export function FilePreview({ file, maxHeight = 480 }: { file: FileDTO; maxHeigh
     );
   }
 
-  // code / latex：等宽 + 高亮，保留原始换行与缩进
-  const highlighted = hljs.highlight(state.text, { language: state.lang, ignoreIllegals: true });
+  // code / latex：等宽 + 高亮，保留原始换行与缩进。
+  //
+  // 必须兜住「语言未注册」：highlight.js/lib/common 只带常用语言，
+  // latex / tex 并不在其中（CODE_LANG 把 .tex 映射为 "latex"）。
+  // 未注册时 hljs.highlight 会抛 Unknown language，而这里在 render
+  // 期间执行、没有错误边界，异常会冒到根导致整页崩溃。
+  // 高亮失败就退化为纯文本——预览仍可用，远好过白屏。
+  let highlighted: { value: string };
+  try {
+    highlighted = hljs.highlight(state.text, { language: state.lang, ignoreIllegals: true });
+  } catch {
+    highlighted = { value: escapeHtml(state.text) };
+  }
   return (
     <div
       className="overflow-auto overscroll-contain rounded-[10px] border border-line bg-surface-2"
@@ -229,6 +240,15 @@ export function FilePreview({ file, maxHeight = 480 }: { file: FileDTO; maxHeigh
       </pre>
     </div>
   );
+}
+
+/**
+ * 最小 HTML 转义，仅用于「高亮失败时把纯文本塞进 dangerouslySetInnerHTML」。
+ * 与 seo.ts 里的 jsonLd 不同：这里要保留换行（<pre> 负责），
+ * 只需转义 & < > 三个会破坏结构的字符。
+ */
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function Panel({ children }: { children: React.ReactNode }) {

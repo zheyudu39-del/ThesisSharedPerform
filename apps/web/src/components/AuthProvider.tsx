@@ -71,7 +71,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    // 先清服务端 Cookie，再复位本地状态；即使请求失败也要让界面退出登录。
+    // 先清服务端 Cookie，再复位本地状态。
+    //
+    // logout 只在「服务端会话确实已失效」时才不抛错（401 也视为已登出）。
+    // 若抛错（CSRF 失败 / 网络错误），说明会话可能仍有效——此时若照样
+    // 把本地置为 anonymous，用户刷新后会被 me() 自动登回来，体验上像
+    // 「退不出去」。因此把错误继续向上抛，由调用方提示用户重试。
     await apiLogout();
     setUser(null);
     setStatus("anonymous");

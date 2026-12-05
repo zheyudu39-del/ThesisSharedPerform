@@ -13,6 +13,7 @@ import {
   formatBytes,
   getFile,
   getFilePages,
+  getOriginalFile,
   isFailedStatus,
   isProcessingStatus,
   type FileDTO,
@@ -36,6 +37,15 @@ import {
 
 /** 可视区上下各多渲染的页数。 */
 const OVERSCAN = 2;
+
+/**
+ * 页图接口的批次大小，必须与后端分页语义一致。
+ *
+ * 后端 /files/{id}/pages 用 Offset=(page-1)*size 切库，page 是批次序号。
+ * 前端请求时必须按固定批次取整批，才能保证返回的 pageNo 落在预期区间。
+ * 取 50（后端允许的上限）：一次多拿些，减少往返，虚拟滚动下也无压力。
+ */
+const PAGE_BATCH = 50;
 
 /** 页与页之间的间距（px），与占位高度计算保持一致。 */
 const GAP = 12;
@@ -161,21 +171,37 @@ export function PdfPreview({
       for (const group of groups) {
         for (const n of group) inflightRef.current.add(n);
         try {
-          const result = await getFilePages(fileId, group[0], group.length);
-          if (!mountedRef.current) return;
-
+          // 后端 /files/{id}/pages 的 page 是「批次序号」而非页码：
+          // 它按 Offset=(page-1)*size 切库，返回的 pageNo 才是真实页码。
+          //
+          // 因此不能把 group[0]（页码）当批次传。做法是按 group 覆盖的
+          // 页码区间算出它跨越的批次，逐个批次取，再挑出需要的页。
+          // 用固定批次大小（PAGE_BATCH），保证 (batch-1)*size 与页号对齐。
           const next = { ...pagesRef.current };
-          for (const page of result.pages) {
-            if (group.includes(page.pageNo)) next[page.pageNo] = page;
+          let pageCount = pageCountRef.current;
+
+          const firstPage = group[0];
+          const lastPage = group[group.length - 1];
+          const firstBatch = Math.floor((firstPage - 1) / PAGE_BATCH) + 1;
+          const lastBatch = Math.floor((lastPage - 1) / PAGE_BATCH) + 1;
+
+          for (let batch = firstBatch; batch <= lastBatch; batch += 1) {
+            const result = await getFilePages(fileId, batch, PAGE_BATCH);
+            if (!mountedRef.current) return;
+            for (const page of result.pages) {
+              if (group.includes(page.pageNo)) next[page.pageNo] = page;
+            }
+            if (result.pageCount > 0) pageCount = result.pageCount;
           }
+
           pagesRef.current = next;
           setPages(next);
           setPagesError(null);
           setInitialLoaded(true);
 
-          if (result.pageCount > 0 && result.pageCount !== pageCountRef.current) {
-            pageCountRef.current = result.pageCount;
-            setPageCount(result.pageCount);
+          if (pageCount > 0 && pageCount !== pageCountRef.current) {
+            pageCountRef.current = pageCount;
+            setPageCount(pageCount);
           }
         } catch (err) {
           if (!mountedRef.current) return;
@@ -326,7 +352,7 @@ export function PdfPreview({
     return (
       <div className={shellClass} aria-busy>
         <SkeletonPage height={maxHeight} compact={compact} />
-        <PreviewFooter currentPage={1} pageCount={0} openHref={openHref} compact={compact} />
+        <PreviewFooter currentPage={1} pageCount={0} openHref={openHref} fileId={fileId} compact={compact} />
       </div>
     );
   }
@@ -357,7 +383,7 @@ export function PdfPreview({
     return (
       <div className={shellClass}>
         <ProcessingPanel status={meta} height={maxHeight} compact={compact} />
-        <PreviewFooter currentPage={1} pageCount={0} openHref={openHref} compact={compact} />
+        <PreviewFooter currentPage={1} pageCount={0} openHref={openHref} fileId={fileId} compact={compact} />
       </div>
     );
   }
@@ -368,7 +394,7 @@ export function PdfPreview({
       return (
         <div className={shellClass} aria-busy>
           <SkeletonPage height={maxHeight} compact={compact} />
-          <PreviewFooter currentPage={1} pageCount={0} openHref={openHref} compact={compact} />
+          <PreviewFooter currentPage={1} pageCount={0} openHref={openHref} fileId={fileId} compact={compact} />
         </div>
       );
     }
@@ -439,6 +465,7 @@ export function PdfPreview({
         currentPage={currentPage}
         pageCount={pageCount}
         openHref={openHref}
+        fileId={fileId}
         compact={compact}
         onPrev={() => scrollByPage(-1)}
         onNext={() => scrollByPage(1)}
@@ -455,6 +482,7 @@ function PreviewFooter({
   currentPage,
   pageCount,
   openHref,
+  fileId,
   compact,
   onPrev,
   onNext,
@@ -462,10 +490,39 @@ function PreviewFooter({
   currentPage: number;
   pageCount: number;
   openHref?: string;
+  /** 用于「下载原文件」现取预签名链接；缺省则不显示下载入口。 */
+  fileId?: string;
   compact: boolean;
   onPrev?: () => void;
   onNext?: () => void;
 }) {
+  const [downloading, setDownloading] = useState(false);
+
+  // 现取预签名下载链接再触发下载。
+  //
+  // 不在渲染时预先取：预签名地址 15 分钟过期，页图滚动时组件会长期挂载，
+  // 预取的链接早就失效了。点一次取一次，才能保证 200。
+  async function handleDownload() {
+    if (!fileId || downloading) return;
+    setDownloading(true);
+    try {
+      const original = await getOriginalFile(fileId);
+      // 用临时 <a> 触发浏览器下载；download 属性让同源地址直接落盘。
+      const a = document.createElement("a");
+      a.href = original.url;
+      a.rel = "noopener";
+      a.download = original.originalName || "download";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {
+      // 失败时退化为新标签打开原始页，至少给用户一条路。
+      if (fileId) window.open(`/files/${encodeURIComponent(fileId)}/original`, "_blank");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <div className="flex items-center justify-between gap-2 border-t border-line bg-surface px-3 py-1.5 font-mono text-[0.68rem] text-ink-3">
       <span className="tabular-nums">
@@ -495,6 +552,16 @@ function PreviewFooter({
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-3.5" aria-hidden>
               <path d="m6 9 6 6 6-6" />
             </svg>
+          </button>
+        )}
+        {fileId && (
+          <button
+            type="button"
+            onClick={() => void handleDownload()}
+            disabled={downloading}
+            className={`shrink-0 text-ink-2 hover:text-ink hover:underline disabled:opacity-60 ${compact ? "" : "ml-1"}`}
+          >
+            {downloading ? "准备中…" : "下载原文件"}
           </button>
         )}
         {openHref && (

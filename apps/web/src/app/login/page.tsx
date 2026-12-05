@@ -14,7 +14,7 @@ export default function LoginPage() {
       eyebrow="账号 · Sign in"
       title="回到你的关注流"
       lede="用邮箱和密码登录，继续阅读你关注的人挑选的论文。"
-      footer="令牌保存在本地浏览器，仅用于 M1 阶段。"
+      footer="登录状态保存在安全 Cookie 中，脚本无法读取。"
     >
       {/* useSearchParams 需要 Suspense 边界，否则整页退化为动态渲染。 */}
       <Suspense fallback={<FormSkeleton />}>

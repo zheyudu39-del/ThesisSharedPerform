@@ -130,7 +130,13 @@ export function SearchWorkspace({ initialQuery = "" }: { initialQuery?: string }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, filters, router]);
 
+  // 请求序号：只采纳最后一次检索的结果，丢弃迟到的旧响应。
+  // 没有它时，防抖后再连续输入会并发两个请求，慢的旧请求返回后
+  // 覆盖掉新结果，列表与当前关键词不一致。
+  const requestSeq = useRef(0);
+
   const run = useCallback(async (text: string, active: Filters) => {
+    const seq = ++requestSeq.current;
     if (!text) {
       setItems([]);
       setError(null);
@@ -141,18 +147,19 @@ export function SearchWorkspace({ initialQuery = "" }: { initialQuery?: string }
     setError(null);
     try {
       const result = await searchWithFilters(text, active, 30);
-      if (!mounted.current) return;
+      // 已被更新的请求取代，丢弃。
+      if (!mounted.current || seq !== requestSeq.current) return;
       setItems(result.items);
       setSearched(true);
     } catch (err) {
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== requestSeq.current) return;
       setItems([]);
       setSearched(true);
       setError(
         err instanceof ApiError ? err.message : "搜索失败，请稍后重试。",
       );
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && seq === requestSeq.current) setLoading(false);
     }
   }, []);
 

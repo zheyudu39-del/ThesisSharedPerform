@@ -87,11 +87,27 @@ export async function me(): Promise<UserDTO | null> {
 }
 
 /** 登出：服务端清除会话与 CSRF Cookie。失败也不阻塞前端状态复位。 */
+/**
+ * 登出。
+ *
+ * 服务端要求带 CSRF 令牌（防止第三方站点强制用户登出），因此这里的
+ * 请求失败分两种语义，必须区别对待：
+ *
+ *   - 401：会话本就已过期，本地清空状态即可，属于正常退出。
+ *   - 其它（403 CSRF 失败 / 网络错误）：服务端会话可能仍然有效。
+ *     此时静默吞掉会让界面显示「已退出」、刷新后又被 me() 自动登回来。
+ *     所以把错误抛给调用方，由它提示用户「退出未完成，请重试」。
+ *
+ * 之所以不在前端「强制清 Cookie」：会话 Cookie 是 HttpOnly，脚本读不到
+ * 也删不掉；真正的注销只能由服务端完成。
+ */
 export async function logout(): Promise<void> {
   try {
     await apiFetch("/auth/logout", { method: "POST" });
-  } catch {
-    // 会话可能已过期；本地状态照常清空即可。
+  } catch (err) {
+    // 401 视作已登出：没有会话可销毁。
+    if (err instanceof AuthError && err.status === 401) return;
+    throw err;
   }
 }
 
