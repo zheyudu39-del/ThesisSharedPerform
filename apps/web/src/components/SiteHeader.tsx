@@ -14,15 +14,38 @@ import { usePresence } from "@/components/motion";
 export function SiteHeader() {
   const { status, user, signOut } = useAuth();
   const router = useRouter();
+  const [navOpen, setNavOpen] = useState(false);
+  // 菜单关闭时先播退场再卸载，与用户菜单同一套节奏。
+  const nav = usePresence(navOpen, 100);
+
+  // 展开时监听 Esc / 点击外部关闭；点击导航链接后由 onClick 显式收起。
+  useEffect(() => {
+    if (!navOpen) return;
+    function onPointerDown(event: MouseEvent | TouchEvent) {
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest("[data-mobile-nav]")) setNavOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setNavOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [navOpen]);
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-paper/88 backdrop-blur-md">
-      <div className="mx-auto flex h-[60px] max-w-page items-center gap-6 px-5">
+      <div className="mx-auto flex h-[60px] max-w-page items-center gap-3 px-4 sm:gap-6 sm:px-5">
         <Link href="/" className="flex items-center gap-2.5">
           <span className="grid size-6 place-items-center rounded-[3px] bg-seal font-display text-[13px] font-semibold text-white shadow-[inset_0_0_0_2px_rgba(255,255,255,0.24)]">
             印
           </span>
-          <span className="font-display text-[1.1rem] font-semibold tracking-tight">
+          <span className="font-display text-[1.05rem] font-semibold tracking-tight sm:text-[1.1rem]">
             Thesis Shared
           </span>
         </Link>
@@ -57,7 +80,7 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           {/* 手机端导航收起，搜索仍需可达：单独留一个图标入口。 */}
           <Link
             href="/search"
@@ -66,6 +89,19 @@ export function SiteHeader() {
           >
             <SearchIcon />
           </Link>
+
+          {/* 汉堡菜单：手机端展开主导航，避免只剩一个搜索图标找不到路。 */}
+          <button
+            type="button"
+            onClick={() => setNavOpen((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={navOpen}
+            aria-label={navOpen ? "关闭导航" : "打开导航"}
+            className="grid size-9 place-items-center rounded-[6px] text-ink-2 hover:bg-surface-2 hover:text-ink sm:hidden"
+          >
+            {navOpen ? <CloseIcon /> : <MenuIcon />}
+          </button>
+
           {status === "loading" && (
             // 骨架：与服务端首帧一致，避免 hydration 闪烁。
             <span className="h-8 w-24 animate-pulse rounded-[6px] bg-surface-2" aria-hidden />
@@ -104,6 +140,75 @@ export function SiteHeader() {
           )}
         </div>
       </div>
+
+      {/* 移动端导航抽屉：全屏覆盖，点任意链接后收起。 */}
+      {nav.mounted && (
+        <div
+          data-mobile-nav
+          className={`fixed inset-0 top-[60px] z-30 flex flex-col border-t border-line bg-paper sm:hidden ${
+            nav.closing ? "anim-leave-fade" : "anim-fade"
+          }`}
+        >
+          <nav className="flex flex-col gap-1 px-4 py-4" aria-label="移动端导航">
+            {[
+              { href: "/", label: "关注流" },
+              { href: "/collections", label: "精选" },
+              { href: "/papers", label: "论文库" },
+              { href: "/groups", label: "群组" },
+              { href: "/search", label: "搜索" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setNavOpen(false)}
+                className="rounded-[8px] px-3 py-3 text-[1rem] font-medium text-ink hover:bg-surface-2"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-auto border-t border-line px-4 py-4">
+            {status === "anonymous" ? (
+              <div className="flex flex-col gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setNavOpen(false)}
+                  className="rounded-[8px] bg-seal px-4 py-2.5 text-center text-[0.95rem] font-semibold text-white hover:bg-seal-deep"
+                >
+                  登录
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setNavOpen(false)}
+                  className="rounded-[8px] border border-line-strong px-4 py-2.5 text-center text-[0.95rem] font-semibold text-ink hover:border-ink-3"
+                >
+                  注册
+                </Link>
+              </div>
+            ) : (
+              user && (
+                <Link
+                  href={`/u/${encodeURIComponent(user.handle)}`}
+                  onClick={() => setNavOpen(false)}
+                  className="flex items-center gap-2.5 rounded-[8px] px-3 py-2.5 hover:bg-surface-2"
+                >
+                  <span className="grid size-8 place-items-center rounded-full bg-ink font-display text-[14px] text-paper">
+                    {[...user.name][0] ?? "?"}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[0.92rem] font-semibold text-ink">
+                      {user.name}
+                    </span>
+                    <span className="block truncate font-mono text-[0.72rem] text-ink-3">
+                      @{user.handle}
+                    </span>
+                  </span>
+                </Link>
+              )
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }
@@ -121,6 +226,38 @@ function SearchIcon() {
     >
       <circle cx="11" cy="11" r="6.5" />
       <path d="m16 16 4.5 4.5" />
+    </svg>
+  );
+}
+
+function MenuIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className="size-[18px]"
+      aria-hidden
+    >
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className="size-[18px]"
+      aria-hidden
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
     </svg>
   );
 }

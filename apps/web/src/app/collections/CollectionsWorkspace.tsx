@@ -55,7 +55,7 @@ export function CollectionsWorkspace() {
   }
 
   return (
-    <main className="mx-auto max-w-page px-5 py-10">
+    <main className="mx-auto max-w-page px-4 py-6 sm:px-5 sm:py-10">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-7">
         <div>
           <p className="mb-3 font-mono text-[0.72rem] tracking-[0.16em] text-ink-3 uppercase">

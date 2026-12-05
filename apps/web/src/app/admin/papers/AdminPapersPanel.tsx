@@ -96,7 +96,8 @@ export function AdminPapersPanel() {
         <AdminEmpty>没有匹配的论文。</AdminEmpty>
       ) : (
         <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
-          <table className="w-full border-collapse text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-surface-2">
                 {["论文", "来源", "全文", "讨论", "入库时间", "操作"].map((h) => (
@@ -180,6 +181,7 @@ export function AdminPapersPanel() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

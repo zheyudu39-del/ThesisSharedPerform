@@ -334,7 +334,7 @@ export function PostCard({
     <article
       // 入场淡入 + 轻微上浮。索引延迟让连续卡片依次落定，
       // 上限 8 张：再多用户就只会觉得「加载很慢」而不是「有节奏」。
-      className="anim-rise rounded-[12px] border border-line bg-surface p-4.5 shadow-[var(--shadow-1)]"
+      className="anim-rise rounded-[12px] border border-line bg-surface p-3.5 shadow-[var(--shadow-1)] sm:p-4.5"
       style={{ animationDelay: `${Math.min(entryIndex, 8) * 30}ms` }}
     >
       {/* 作者行 */}

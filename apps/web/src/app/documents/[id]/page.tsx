@@ -30,7 +30,7 @@ export default async function DocumentPage({ params }: PageProps) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-4xl px-5 py-8">
+      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-5 sm:py-8">
         <nav className="mb-4 flex items-center gap-2 font-mono text-[0.72rem] text-ink-3">
           <Link href="/groups" className="hover:text-ink-2">
             群组

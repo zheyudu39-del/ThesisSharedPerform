@@ -68,7 +68,7 @@ export default async function PostDetailPage({ params, searchParams }: PageProps
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-3xl px-5 py-10">
+      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-5 sm:py-10">
         <Link
           href="/"
           className="mb-6 inline-flex items-center gap-1.5 text-[0.82rem] text-ink-2 hover:text-ink"

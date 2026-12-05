@@ -21,7 +21,7 @@ export default function NewGroupPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-2xl px-5 py-10">
+      <main className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-5 sm:py-10">
         <Link
           href="/groups"
           className="mb-6 inline-flex items-center gap-1.5 text-[0.82rem] text-ink-2 hover:text-ink"

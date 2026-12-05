@@ -11,7 +11,7 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-3xl px-5 py-16">
+      <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-5 sm:py-16">
         <div className="rounded-[12px] border border-line bg-surface p-8 text-center shadow-[var(--shadow-1)]">
           <p className="font-mono text-[0.68rem] tracking-[0.12em] text-ink-3 uppercase">
             404 · 未找到

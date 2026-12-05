@@ -184,7 +184,8 @@ export function AdminUsersPanel() {
         <AdminEmpty>没有匹配的账号。</AdminEmpty>
       ) : (
         <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
-          <table className="w-full border-collapse text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-surface-2">
                 {["账号", "角色", "认证", "状态", "内容", "注册时间", "操作"].map((h) => (
@@ -295,6 +296,7 @@ export function AdminUsersPanel() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

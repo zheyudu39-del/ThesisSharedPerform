@@ -187,16 +187,16 @@ export default function HomePage() {
     <>
       <SiteHeader />
 
-      <main className="mx-auto max-w-page px-5 py-10">
+      <main className="mx-auto max-w-page px-4 py-6 sm:px-5 sm:py-10">
         {/* 页面标题区 */}
-        <div className="mb-8 border-b border-line pb-7">
-          <p className="mb-3 font-mono text-[0.72rem] tracking-[0.16em] text-ink-3 uppercase">
+        <div className="mb-6 border-b border-line pb-6 sm:mb-8 sm:pb-7">
+          <p className="mb-2.5 font-mono text-[0.68rem] tracking-[0.16em] text-ink-3 uppercase sm:mb-3 sm:text-[0.72rem]">
             信息流 · Feed
           </p>
-          <h1 className="font-display text-[clamp(1.8rem,4vw,2.6rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
+          <h1 className="font-display text-[clamp(1.5rem,6vw,2.6rem)] leading-[1.08] font-semibold tracking-[-0.03em] text-balance">
             以人的判断，筛选前沿论文
           </h1>
-          <p className="mt-3 max-w-[62ch] text-[1rem] text-ink-2">
+          <p className="mt-2.5 max-w-[62ch] text-[0.92rem] text-ink-2 sm:mt-3 sm:text-[1rem]">
             不做个性化推荐算法。你看到的内容，来自你关注的人的选择。
           </p>
         </div>

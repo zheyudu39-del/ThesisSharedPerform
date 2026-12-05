@@ -23,7 +23,7 @@ export function AuthShell({
     <>
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-6xl px-5 py-12 sm:py-16">
+      <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-5 sm:py-16">
         <div className="mx-auto flex w-full max-w-[420px] flex-col">
           <div className="mb-7">
             <p className="mb-3 font-mono text-[0.72rem] tracking-[0.16em] text-ink-3 uppercase">
